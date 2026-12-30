@@ -1,0 +1,24 @@
+{{define "extradocs"}}<h2>Sites</h2><pre>curl {{.Base}}/api/v1/sites -H "Authorization: Bearer $API_KEY"
+
+curl -X POST {{.Base}}/api/v1/sites \
+  -H "Authorization: Bearer $API_KEY" \
+  -d '{"url": "https://example.com", "name": "Example", "client_id": 3, "every": 300}'</pre><p>The answer to a new site contains <code>proof</code> with the DNS record. <code>every</code> is in seconds and cannot be shorter than the plan allows. <code>GET /api/v1/sites/{id}</code> adds the uptime of 30 and 90 days, and <code>POST /api/v1/sites/{id}/check</code> starts an inspection.</p>
+<h2>Findings</h2><pre>curl "{{.Base}}/api/v1/findings?status=open&severity=critical" -H "Authorization: Bearer $API_KEY"
+
+curl -X POST {{.Base}}/api/v1/findings/42/retest -H "Authorization: Bearer $API_KEY"</pre><p>Each finding carries <code>title</code>, <code>evidence</code>, <code>why</code>, <code>what_to_do</code> and <code>technical_fix</code>. <code>status</code> is <code>open</code>, <code>accepted</code> or <code>fixed</code>, and <code>?site=</code> limits the list to one site.</p>
+<h2>Incidents and maintenance</h2><pre>curl {{.Base}}/api/v1/incidents -H "Authorization: Bearer $API_KEY"
+
+curl -X POST {{.Base}}/api/v1/incidents/7/acknowledge -H "Authorization: Bearer $API_KEY"
+
+curl -X POST {{.Base}}/api/v1/maintenance \
+  -H "Authorization: Bearer $API_KEY" \
+  -d '{"site_id": 3, "title": "Server updates", "starts": "2027-02-01T21:00", "minutes": 60, "public": true}'</pre><p><code>starts</code> is in the time zone of the agency. A deployment script can announce its own window this way. <code>GET /api/v1/reports</code> returns the monthly reports. A key that is limited to one client reads only the sites, findings, incidents and shared reports of that client.</p>
+<h2>Webhooks</h2><p>An alert channel of the kind webhook receives a <code>POST</code> with JSON. Check the header <code>Nightlatch-Signature</code> before you trust it: it holds <code>t</code>, a unix time, and <code>v1</code>, the HMAC-SHA256 of <code>t + "." + body</code> with the signing secret. Refuse messages that are older than five minutes.</p><pre>{"id": "5f0c…", "alerts": [{"event": "incident", "site": "Example", "host": "example.com",
+  "subject": "Example is down", "text": "The server did not answer in time. …",
+  "url": "{{.Base}}/app/incidents/7", "at": "2027-01-11T09:12:00Z"}]}</pre><p><code>event</code> is <code>incident</code>, <code>recovery</code>, <code>critical</code>, <code>high</code> or <code>test</code>. A failed delivery is repeated after 1, 5 and 30 minutes.</p>{{end}}
+{{define "sev"}}<span class="sev sev-{{.}}">{{title .}}</span>{{end}}
+{{define "keytag"}}{{if lt (.Row.I "score") 0}}<small>not inspected</small>{{else}}<span class="keytag g-{{index (split .Grade " ") 0}}"><b>{{.Row.score}}</b>{{.Grade}}</span>{{end}}{{end}}
+{{define "state"}}<span class="state s-{{.State}}">{{.StateText}}</span>{{end}}
+{{define "legend"}}<p class="legend"><span><i style="background:#46a37a"></i>no interruption</span><span><i style="background:#e2a21d"></i>under 10 minutes</span><span><i style="background:#c5372e"></i>10 minutes or more</span><span><i style="background:#c9d5d6"></i>not checked</span></p>{{end}}
+{{define "diff"}}<div class="diff">{{range .}}<div{{if eq .Kind "+"}} class="add"{{else if eq .Kind "-"}} class="del"{{end}}>{{.Text}}</div>{{end}}</div>{{end}}
+{{define "code"}}<pre id="{{.ID}}"{{if .Hide}} hidden{{end}}>{{.Text}}</pre>{{end}}
